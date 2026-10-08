@@ -1,0 +1,125 @@
+*slurm.txt*  Slurm cluster dashboard for Neovim
+
+==============================================================================
+CONTENTS                                                      *slurm-contents*
+
+  1. Introduction ............................ |slurm-intro|
+  2. Commands ................................ |slurm-commands|
+  3. Views ................................... |slurm-views|
+  4. Keymaps ................................. |slurm-keymaps|
+  5. Configuration ........................... |slurm-config|
+  6. Lua API ................................. |slurm-api|
+  7. Highlights .............................. |slurm-highlights|
+
+==============================================================================
+1. INTRODUCTION                                                  *slurm-intro*
+
+slurm.nvim shows the state of the Slurm cluster you are logged into: jobs per
+user, free and used GPUs per node, partition and type, unavailable nodes, the
+pending queue and your job history. Data comes from `squeue`, `sinfo`,
+`scontrol` and `sacct`. They run asynchronously, so the editor never blocks.
+
+Requires Neovim >= 0.10. Run |:checkhealth| slurm to check your setup.
+
+==============================================================================
+2. COMMANDS                                                   *slurm-commands*
+
+                                                                      *:Slurm*
+:Slurm                    Open the dashboard on the last used view.
+:Slurm {view}             Open on {view}: overview, jobs, nodes, users,
+                          partitions, history.
+:Slurm mine               Jobs view, showing only your jobs.
+:Slurm toggle             Toggle the dashboard.
+:Slurm close              Close the dashboard.
+:Slurm refresh            Refresh now.
+:Slurm job {id}           Show `scontrol show job {id}` in a popup.
+:Slurm node {name}        Show `scontrol show node {name}` and the jobs on it.
+
+==============================================================================
+3. VIEWS                                                         *slurm-views*
+
+Overview      Usage bars for GPUs, CPUs, memory and nodes; a breakdown per GPU
+              type; nodes that have free GPUs right now; partition and user
+              summaries; pending jobs grouped by reason; unavailable nodes
+              with their reasons.
+Jobs          Every job in the queue. Time left turns red under 30 minutes.
+              Pending jobs show their reason and estimated start time.
+Nodes         One row per node: a GPU usage strip, CPU, load, memory, users
+              (with GPU counts), partitions and drain reason.
+Users         Jobs, GPUs, cluster share, pending GPUs, CPUs, nodes and the
+              GPU-hours of running jobs.
+Partitions    Per-partition resources and queue, plus a per-user breakdown.
+History       Your jobs from `sacct` over the last `history.days` days.
+              Needs Slurm accounting.
+
+==============================================================================
+4. KEYMAPS                                                     *slurm-keymaps*
+
+All keys are buffer-local and configurable via `keymaps` (|slurm-config|).
+
+  1-6, <Tab>, <S-Tab>   switch view
+  <CR>, K               details for the job, node or partition under the
+                        cursor; on a user row, show that user's jobs
+  /                     free-text filter (submit an empty string to clear it)
+  u                     filter by user
+  p                     filter by partition
+  t                     cycle the state filter of the view
+                        (jobs: running/pending/gpu;
+                         nodes: free gpus/free cpus/busy/idle/unavailable)
+  m                     show only my jobs
+  F                     clear all filters
+  s, S                  cycle the sort column, reverse the order
+  dd                    cancel the job under the cursor (asks first)
+  d (visual)            cancel every job in the selection (asks first)
+  o, O                  open the job's stdout / stderr file in a new tab
+  y                     yank the job id, node name or user name
+  r, R                  refresh now, toggle auto-refresh
+  ?                     help
+  q, <Esc>              close
+
+==============================================================================
+5. CONFIGURATION                                                *slurm-config*
+
+>lua
+  require("slurm").setup({
+    refresh_interval = 15,      -- seconds, 0 disables auto-refresh
+    layout = "float",           -- "float" | "tab"
+    float = { width = 0.92, height = 0.88, border = "rounded" },
+    default_view = "overview",
+    user = vim.env.USER,
+    history = { days = 7, all_users = false },
+    bar_width = 32,
+    max_free_nodes = 12,
+    timeout = 20000,
+    commands = { squeue = "squeue", sinfo = "sinfo", scontrol = "scontrol",
+                 scancel = "scancel", sacct = "sacct" },
+    keymaps = { close = { "q", "<Esc>" }, refresh = "r", ... },
+  })
+<
+
+==============================================================================
+6. LUA API                                                         *slurm-api*
+
+require("slurm").open({view})      open the dashboard
+require("slurm").toggle({view})    toggle the dashboard
+require("slurm").close()           close the dashboard
+require("slurm").refresh()         refresh
+require("slurm").job({id})         job details popup
+require("slurm").node({name})      node details popup
+require("slurm").status({opts})    statusline string, e.g. "slurm 3R 1P · 34
+                                   GPUs free". It refreshes itself in the
+                                   background at most every `opts.max_age`
+                                   seconds (default 60). `opts.format(snap,
+                                   me)` can return a custom string.
+
+==============================================================================
+7. HIGHLIGHTS                                               *slurm-highlights*
+
+All groups are defined with `default = true`, so colorschemes can override
+them:
+  SlurmTitle SlurmSection SlurmRule SlurmLabel SlurmDim SlurmColHeader
+  SlurmTab SlurmTabActive SlurmFilter SlurmMe SlurmGpu SlurmLow SlurmMid
+  SlurmHigh SlurmBarEmpty SlurmUnavail SlurmRunning SlurmPending SlurmFailed
+  SlurmInfo SlurmKey SlurmError
+
+ vim:tw=78:ts=8:ft=help:norl:
